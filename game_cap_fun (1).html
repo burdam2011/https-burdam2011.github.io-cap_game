@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Riddle Berpikir Kritis</title>
+    <style>
+        :root { --p: #4A90E2; --s: #F5A623; --ok: #7ED321; --no: #D0021B; --l: #f4f4f9; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--l); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        #box { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 95%; max-width: 700px; text-align: center; }
+        .hidden { display: none; }
+        button { background: var(--p); color: white; border: none; padding: 12px 20px; margin: 8px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { transform: scale(1.05); opacity: 0.9; }
+        .btn-opt { background: white; color: var(--p); border: 2px solid var(--p); }
+        .btn-opt:hover { background: var(--p); color: white; }
+        input { padding: 12px; width: 80%; margin: 10px 0; border: 2px solid #ddd; border-radius: 8px; }
+        .stats { display: flex; justify-content: space-around; flex-wrap: wrap; margin-bottom: 20px; background: #eee; padding: 15px; border-radius: 10px; font-size: 0.9rem; }
+        .player-tag { background: white; padding: 5px 10px; border-radius: 5px; margin: 2px; border-left: 4px solid var(--p); }
+        #progress-bar { font-size: 0.8rem; color: #666; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div id="box">
+        <div id="h">
+            <h1 style="color: var(--p)">Tebak-Tebakan Riddle</h1>
+            <h2 style="font-style: italic; color: var(--s)">"Ayo berpikir kritis!"</h2>
+            <p>Pilih Bahasa / Choose Language:</p>
+            <button onclick="setL('id')">🇮🇩 Indonesia</button>
+            <button onclick="setL('en')">🇺🇸 English</button>
+        </div>
+
+        <div id="st" class="hidden">
+            <h2>Daftarkan Pemain</h2>
+            <p>Jumlah Pemain (1-6):</p>
+            <input type="number" id="pc" min="1" max="6" value="1" onchange="createNameInputs()">
+            <div id="name-inputs"></div>
+            <button onclick="go()">Mulai Petualangan</button>
+        </div>
+
+        <div id="break" class="hidden">
+            <h1>☕ Waktu Istirahat</h1>
+            <p>Hebat! Kamu sudah menyelesaikan 20 soal. Mau lanjut atau istirahat dulu?</p>
+            <button onclick="resume()">Lanjut Main</button>
+        </div>
+
+        <div id="g" class="hidden">
+            <div id="progress-bar">Memuat soal...</div>
+            <div class="stats" id="player-stats-ui"></div>
+            <div style="margin-bottom: 15px;">⏳ <span id="t" style="color:red; font-weight:bold;">05:00</span> | <span id="lv">❤❤❤</span></div>
+            <h3 id="q">...</h3>
+            <div id="options-container"></div>
+            <div id="msg" style="margin-top:15px; font-weight:bold;"></div>
+        </div>
+
+        <div id="res" class="hidden">
+            <h1>Hasil Akhir</h1>
+            <div id="f_res" style="text-align:left; background:#f9f9f9; padding:15px; border-radius:8px;"></div>
+            <button onclick="location.reload()">Ulangi Game</button>
+        </div>
+    </div>
+
+    <audio id="snd-outstanding" src="outstanding.mp3"></audio>
+    <audio id="snd-tryagain" src="try-again.mp3"></audio>
+    <audio id="snd-wrong" src="wrong.mp3"></audio>
+
+    <script>
+        const r = {
+            id: [
+                {q: "Apa yang punya kaki tapi tidak bisa berjalan?", a: "Meja", o: ["Kursi", "Lemari", "Robot"]},
+                {q: "Apa yang selalu basah walau tidak kehujanan?", a: "Air", o: ["Tanah", "Spons", "Kain"]},
+                {q: "Apa yang makin diisi makin ringan?", a: "Balon", o: ["Ember", "Tas", "Perut"]},
+                {q: "Apa yang bisa bicara tanpa mulut?", a: "Telepon", o: ["Buku", "Radio", "Cermin"]},
+                {q: "Apa yang bisa terbang tanpa sayap?", a: "Waktu", o: ["Awan", "Asap", "Pesawat"]},
+                {q: "Apa yang punya gigi tapi tidak makan?", a: "Sisir", o: ["Gergaji", "Hiu", "Garpu"]},
+                {q: "Apa yang berjalan tapi tidak punya kaki?", a: "Jam", o: ["Sungai", "Ular", "Angin"]},
+                {q: "Apa yang bisa pecah tanpa disentuh?", a: "Janji", o: ["Gelas", "Telur", "Hati"]},
+                {q: "Apa yang naik tapi tidak turun?", a: "Umur", o: ["Asap", "Tangga", "Harga"]},
+                {q: "Apa yang selalu mengikuti kita?", a: "Bayangan", o: ["Kucing", "Nama", "Nafas"]}
+                // Tambahkan hingga 100 soal di sini...
+            ],
+            en: [
+                {q: "What has legs but cannot walk?", a: "Table", o: ["Chair", "Bed", "Desk"]},
+                {q: "What is always wet without rain?", a: "Water", o: ["Sponge", "Soap", "Ice"]},
+                {q: "What gets lighter the more you fill it?", a: "Balloon", o: ["Bucket", "Box", "Cup"]}
+                // Tambahkan terjemahan soal lainnya...
+            ]
+        };
+
+        let ln='id', ps=[], pIdx=0, qIdx=0, l=3, time=300, timer;
+
+        function setL(s){ ln=s; document.getElementById('h').classList.add('hidden'); document.getElementById('st').classList.remove('hidden'); createNameInputs(); }
+        
+        function createNameInputs(){
+            const c=document.getElementById('pc').value;
+            const container=document.getElementById('name-inputs');
+            container.innerHTML = "";
+            for(let i=1; i<=c; i++) container.innerHTML += `<input type="text" id="pname${i}" placeholder="Nama Pemain ${i}">`;
+        }
+
+        function go(){
+            const c=document.getElementById('pc').value;
+            for(let i=1; i<=c; i++){
+                let n = document.getElementById(`pname${i}`).value || `Pemain ${i}`;
+                ps.push({name: n, b:0, s:0, score:0});
+            }
+            document.getElementById('st').classList.add('hidden'); document.getElementById('g').classList.remove('hidden');
+            load(); startT();
+        }
+
+        function startT(){
+            timer=setInterval(()=>{
+                time--;
+                let m=Math.floor(time/60).toString().padStart(2,'0'), s=(time%60).toString().padStart(2,'0');
+                document.getElementById('t').innerText=`${m}:${s}`;
+                if(time<=0){ clearInterval(timer); end(); }
+            },1000);
+        }
+
+        function load(){
+            if(qIdx > 0 && qIdx % 20 === 0){
+                document.getElementById('g').classList.add('hidden');
+                document.getElementById('break').classList.remove('hidden');
+                return;
+            }
+            l=3; updateUI();
+            const curr = r[ln][qIdx];
+            document.getElementById('q').innerText = curr.q;
+            document.getElementById('progress-bar').innerText = `Progres: Soal ke ${qIdx+1} dari ${r[ln].length}`;
+            
+            // Mix Answers
+            let options = [...curr.o, curr.a].sort(() => Math.random() - 0.5);
+            const optContainer = document.getElementById('options-container');
+            optContainer.innerHTML = "";
+            options.forEach(opt => {
+                optContainer.innerHTML += `<button class="btn-opt" onclick="cek('${opt}')">${opt}</button>`;
+            });
+            document.getElementById('msg').innerText = "";
+        }
+
+        function updateUI(){
+            document.getElementById('lv').innerText = "❤".repeat(l) + "🖤".repeat(3-l);
+            let statHtml = "";
+            ps.forEach(p => statHtml += `<div class="player-tag">${p.name}: ${p.score}</div>`);
+            document.getElementById('player-stats-ui').innerHTML = statHtml;
+        }
+
+        function playS(id){ document.getElementById(id).currentTime=0; document.getElementById(id).play().catch(()=>{}); }
+
+        function cek(choice){
+            const correct = r[ln][qIdx].a;
+            const m = document.getElementById('msg');
+            if(choice === correct){
+                playS('snd-outstanding'); m.innerText="OUTSTANDING!"; m.style.color="green";
+                ps[pIdx].score += 10; ps[pIdx].b++; move();
+            } else {
+                l--; updateUI();
+                if(l > 0){ playS('snd-tryagain'); m.innerText="Please try again..."; m.style.color="orange"; }
+                else {
+                    playS('snd-wrong'); m.innerText="You wrong! Jawabannya: " + correct; m.style.color="red";
+                    ps[pIdx].score -= 5; ps[pIdx].s++; move();
+                }
+            }
+        }
+
+        function move(){
+            setTimeout(()=>{
+                qIdx++; pIdx = (pIdx+1) % ps.length;
+                if(qIdx >= r[ln].length) end(); else load();
+            }, 1500);
+        }
+
+        function resume(){ document.getElementById('break').classList.add('hidden'); document.getElementById('g').classList.remove('hidden'); load(); }
+
+        function end(){
+            clearInterval(timer);
+            document.getElementById('g').classList.add('hidden'); document.getElementById('res').classList.remove('hidden');
+            let h="<h3>Hasil Akhir:</h3>";
+            ps.sort((a,b)=>b.score - a.score).forEach(p => h+=`<p><b>${p.name}</b>: Skor ${p.score} (Benar: ${p.b}, Salah: ${p.s})</p>`);
+            document.getElementById('f_res').innerHTML = h;
+        }
+    </script>
+</body>
+</html>
